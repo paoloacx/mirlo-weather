@@ -498,7 +498,9 @@ struct Config {
     var graficaFlotante: Bool = false
     // "auto", "es" o "en".
     var idioma: String = "auto"
-    var loginItemInit: Bool = false
+    // Verdadero cuando ya se ha retirado el inicio automático que registraban
+    // las compilaciones anteriores sin preguntar. Solo se guarda una vez.
+    var loginItemMigrado: Bool = false
     var avisos = ConfigAvisos()
 
     static func load() -> Config {
@@ -508,7 +510,7 @@ struct Config {
             let lang = d["idioma"] as? String ?? "auto"
             c.idioma = ["auto", "es", "en"].contains(lang) ? lang : "auto"
             IdiomaApp.aplicar(c.idioma)
-            c.loginItemInit = (d["login_item_init"] as? Bool) ?? false
+            c.loginItemMigrado = (d["login_item_migrado"] as? Bool) ?? false
             c.serviceUrl = d["service_url"] as? String ?? ""
             c.endpoint = d["endpoint"] as? String ?? ""
             c.installationId = d["installation_id"] as? String ?? ""
@@ -578,10 +580,14 @@ struct Config {
         if migrarLocalidades(activa: c.localidad, lista: &c.localidades) {
             c.migrada = true
         }
-        if !c.loginItemInit {
-            c.loginItemInit = true
-            if !LoginItem.isEnabled {
-                try? LoginItem.setEnabled(true)
+        // Las compilaciones anteriores registraban el inicio automático en el
+        // primer arranque sin consentimiento (App Store, 2.4.5(iii)). Al
+        // actualizar se retira una sola vez; a partir de aquí solo se activa
+        // si el usuario lo pide en Ajustes → General.
+        if !c.loginItemMigrado {
+            c.loginItemMigrado = true
+            if LoginItem.isEnabled {
+                try? LoginItem.setEnabled(false)
             }
         }
         c.save()
@@ -617,7 +623,7 @@ struct Config {
             "grafica_flotante": graficaFlotante,
             "ajustes_seccion": ajustesSection,
             "idioma": idioma,
-            "login_item_init": loginItemInit,
+            "login_item_migrado": loginItemMigrado,
             "avisos": avisos.diccionario,
             "modo": modo,
         ]

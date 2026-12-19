@@ -475,6 +475,23 @@ Cuando Apple apruebe la 1.0:
 4. Portar el catálogo de campos y la gráfica por módulo.
 5. No subir nada a `main` hasta que la 1.1 pase la beta interna.
 
+## Corrección 1.0 (3) — rechazo 2.4.5(iii)
+
+Apple rechazó la 1.0 (2) el 29/11/2026 porque la app se registraba para
+arrancar al iniciar sesión sin consentimiento. La causa estaba en
+`Config.load()`: en el primer arranque llamaba a `LoginItem.setEnabled(true)`
+y guardaba `login_item_init`.
+
+- [x] Eliminado el registro automático. El interruptor de Ajustes → General
+  sigue siendo la única vía para activarlo (consentimiento explícito).
+- [x] Migración `login_item_migrado`: al actualizar se desregistra una sola vez
+  el inicio automático que dejaron las compilaciones anteriores.
+- [x] `CURRENT_PROJECT_VERSION` a 3 y `AppStore/Info.plist` toma
+  `$(CURRENT_PROJECT_VERSION)`; la compilación de tienda queda en 1.0 (3).
+- [x] Verificado con configuración limpia: tras el primer arranque no aparece
+  ninguna entrada de Mirlo Weather en los ítems de inicio.
+- [ ] Subir 1.0 (3) a App Store Connect y responder a la revisión.
+
 ## Estado del arranque
 
 - [x] Rama `1.1` en la app y en el Worker (17/11/2026). `main` sigue intacto.
