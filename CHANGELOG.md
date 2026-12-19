@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.0 (3) — corrección de la revisión de App Store
+
+- Corrige el rechazo por la guía 2.4.5(iii): la app ya no activa el inicio
+  automático en el primer arranque. La opción **Abrir Mirlo Weather al iniciar
+  sesión** sigue en Ajustes, pero solo se aplica si el usuario la enciende a
+  mano.
+- Al actualizar desde una compilación anterior se retira una sola vez el inicio
+  automático registrado sin preguntar (`login_item_migrado`); después, el
+  estado solo cambia desde Ajustes.
+
 ## 0.4.1 (17) — compilación independiente
 
 - La gráfica 24 h usa el histórico oficial de Netatmo (`getmeasure`) para
