@@ -10,16 +10,45 @@ final class FilaResaltada: NSView {
     var texto: String = ""
     var colorFondo: NSColor = .white
     var colorTexto: NSColor = .black
+    var seleccionado: Bool = false
+    var onClick: (() -> Void)?
 
-    // El texto del menú empieza a unos 10 pt del borde de la fila.
-    private let margenTexto: CGFloat = 10
+    // Alinea el texto y el tic con la columna nativa de NSMenu en macOS
+    // (margen exterior + columna de estado/check ≈ 28 pt).
+    private let margenTexto: CGFloat = 28
+    private let margenCheck: CGFloat = 12
+
+    override func mouseUp(with event: NSEvent) {
+        if let onClick = onClick {
+            enclosingMenuItem?.menu?.cancelTracking()
+            onClick()
+        } else {
+            super.mouseUp(with: event)
+        }
+    }
 
     override func draw(_ dirty: NSRect) {
         colorFondo.setFill()
-        NSBezierPath(rect: bounds).fill()
+        let fondo = bounds.insetBy(dx: 5, dy: 0.5)
+        NSBezierPath(roundedRect: fondo, xRadius: 5, yRadius: 5).fill()
 
         guard !texto.isEmpty else { return }
         let fuente = NSFont.menuFont(ofSize: 0)
+        if seleccionado {
+            let tic = "✓" as NSString
+            let tamTic = tic.size(withAttributes: [.font: fuente])
+            let rectTic = NSRect(
+                x: margenCheck,
+                y: (bounds.height - tamTic.height) / 2,
+                width: tamTic.width,
+                height: tamTic.height
+            )
+            tic.draw(in: rectTic, withAttributes: [
+                .font: fuente,
+                .foregroundColor: colorTexto,
+            ])
+        }
+
         let parrafo = NSMutableParagraphStyle()
         parrafo.lineBreakMode = .byTruncatingTail
         let atributos: [NSAttributedString.Key: Any] = [
@@ -31,7 +60,7 @@ final class FilaResaltada: NSView {
         let rect = NSRect(
             x: margenTexto,
             y: (bounds.height - alto) / 2,
-            width: max(0, bounds.width - margenTexto - 6),
+            width: max(0, bounds.width - margenTexto - 12),
             height: alto + 1
         )
         (texto as NSString).draw(in: rect, withAttributes: atributos)
@@ -55,8 +84,14 @@ extension AppDelegate {
         return item
     }
 
+    func datoItem(_ title: String, claveBarra: String) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(elegirBarra(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = claveBarra
+        return item
+    }
+
     func buildMenu() {
-        itemsBarra.removeAll()
         itemsModulosExt.removeAll()
         itemsModulosInt.removeAll()
         itemsModulosOtras.removeAll()
@@ -83,13 +118,6 @@ extension AppDelegate {
         )
         itCambiarLocalidad.target = self
         itCambiarLocalidad.isHidden = true
-        itElegirEstaciones = NSMenuItem(
-            title: L("Elegir estaciones…"),
-            action: #selector(elegirEstaciones(_:)),
-            keyEquivalent: ""
-        )
-        itElegirEstaciones.target = self
-        itElegirEstaciones.isHidden = true
         itUsarLocalidad = NSMenuItem(
             title: L("Usar el tiempo de mi localidad…"),
             action: #selector(usarLocalidad(_:)),
@@ -105,11 +133,12 @@ extension AppDelegate {
         itAvisoPendiente = infoItem("")
         itAvisoPendiente.isHidden = true
 
-        itExterior = infoItem(L("Exterior: --"))
-        itExtMinMax = infoItem(L("Min/Max hoy: --"))
-        itInterior = infoItem(L("Interior: --"))
-        itIntExtra = infoItem(L("CO₂: --"))
-        itTermo = infoItem(L("Termostato: --"))
+        itExterior = datoItem(L("Exterior: --"), claveBarra: "exterior")
+        itExtHumedad = datoItem(L("Humedad: --"), claveBarra: "humedad_ext")
+        itExtMinMax = datoItem(L("Min/Max hoy: --"), claveBarra: "minmax")
+        itInterior = datoItem(L("Interior: --"), claveBarra: "interior")
+        itIntExtra = datoItem(L("CO₂: --"), claveBarra: "co2")
+        itTermo = datoItem(L("Termostato: --"), claveBarra: "termostato")
         itCaldera = infoItem(L("Caldera: --"))
         itCalderaHoy = infoItem(L("Caldera hoy: --"))
 
@@ -149,21 +178,6 @@ extension AppDelegate {
         )
         itRestablecer.target = self
 
-        let menuBarra = NSMenuItem(title: L("Ver en barra"), action: nil, keyEquivalent: "")
-        let subBarra = NSMenu()
-        for (clave, nombre) in VALORES_BARRA {
-            let item = NSMenuItem(
-                title: nombre,
-                action: #selector(elegirBarra(_:)),
-                keyEquivalent: ""
-            )
-            item.target = self
-            item.representedObject = clave
-            itemsBarra.append(item)
-            subBarra.addItem(item)
-        }
-        menuBarra.submenu = subBarra
-
         let itWeb = NSMenuItem(
             title: L("Abrir Netatmo web"),
             action: #selector(abrirWeb(_:)),
@@ -180,11 +194,12 @@ extension AppDelegate {
         menu.addItem(itCuenta)
         menu.addItem(itConectar)
         menu.addItem(itCambiarLocalidad)
-        menu.addItem(itElegirEstaciones)
+        menu.addItem(itConectarCuenta)
         menu.addItem(itAvisoPendiente)
         menu.addItem(.separator())
         // Exterior: lecturas propias de exterior, viento y lluvia.
         menu.addItem(itExterior)
+        menu.addItem(itExtHumedad)
         menu.addItem(itExtMinMax)
         for _ in 0..<4 {
             let item = infoItem("")
@@ -224,9 +239,9 @@ extension AppDelegate {
         itFuenteLocalidad = infoItem(L("Estación: --"))
         itFuenteLocalidad.isHidden = true
         menu.addItem(itFuenteLocalidad)
-        itFavViento = infoItem(L("Viento (estación cercana): --"))
+        itFavViento = datoItem(L("Viento (estación cercana): --"), claveBarra: "viento")
         itFavViento.isHidden = true
-        itFavLluvia = infoItem(L("Lluvia (estación cercana): --"))
+        itFavLluvia = datoItem(L("Lluvia (estación cercana): --"), claveBarra: "lluvia")
         itFavLluvia.isHidden = true
         menu.addItem(itFavViento)
         menu.addItem(itFavLluvia)
@@ -243,12 +258,10 @@ extension AppDelegate {
         #if !APPSTORE
         menu.addItem(itNuevaVersion)
         #endif
-        menu.addItem(menuBarra)
 
         itAvanzado = NSMenuItem(title: L("Avanzado"), action: nil, keyEquivalent: "")
         let subAvanzado = NSMenu()
         subAvanzado.addItem(itUsarLocalidad)
-        subAvanzado.addItem(itConectarCuenta)
         subAvanzado.addItem(itCambiarServicio)
         subAvanzado.addItem(itRestablecer)
         let itDiagnostico = NSMenuItem(
@@ -318,7 +331,6 @@ extension AppDelegate {
             itCambiarLocalidad.action = #selector(cambiarLocalidad(_:))
             itCambiarLocalidad.title = L("Cambiar localidad…")
         }
-        itElegirEstaciones.isHidden = true
         itUsarLocalidad.isHidden = false
         itConectarCuenta.isHidden = true
         itFuenteLocalidad.isHidden = true
@@ -381,8 +393,11 @@ extension AppDelegate {
 
             let extTemp = fmtTemp(ext?["temperatura"])
             let extHum = fmtPct(ext?["humedad"])
-            itExterior.title = L("Exterior: %@ · %@", extTemp, extHum)
-                + tendenciaMenu("exterior.temperatura", actual: num(ext?["temperatura"]))
+            itExterior.title = L("Exterior: %@", extTemp)
+                + tendenciaBarra("exterior.temperatura", actual: num(ext?["temperatura"]))
+            itExtHumedad.title = L("Humedad: %@", extHum)
+            itExtHumedad.isHidden = false
+            itExtMinMax.representedObject = "minmax"
             if let min = num(ext?["min"]), let max = num(ext?["max"]) {
                 let horas = [ext?["min_hora"], ext?["max_hora"]]
                     .compactMap { $0 as? String }
@@ -431,6 +446,9 @@ extension AppDelegate {
             }
         } else {
             itExterior.title = L("Exterior: --")
+            itExtHumedad.title = L("Humedad: --")
+            itExtHumedad.isHidden = false
+            itExtMinMax.representedObject = "minmax"
             itExtMinMax.title = L("Min/Max hoy: --")
             itInterior.title = L("Interior: --")
             itIntExtra.title = L("CO₂: --")
@@ -463,7 +481,6 @@ extension AppDelegate {
 
         itConectar.isHidden = true
         itCambiarLocalidad.isHidden = false
-        itElegirEstaciones.isHidden = localidad == nil
         itUsarLocalidad.isHidden = true
         itConectarCuenta.isHidden = false
         itRestablecer.isHidden = true
@@ -491,10 +508,13 @@ extension AppDelegate {
         for item in itemsModulosOtras { item.isHidden = true }
 
         let comp = composicionLocalidad
+        itExtMinMax.representedObject = "presion"
         if let datos = datos {
             let ext = datos["exterior"] as? [String: Any]
-            itExterior.title = L("Exterior: %@ · %@", fmtTemp(ext?["temperatura"]), fmtPct(ext?["humedad"]))
-                + tendenciaMenu("exterior.temperatura", actual: num(ext?["temperatura"]))
+            itExterior.title = L("Exterior: %@", fmtTemp(ext?["temperatura"]))
+                + tendenciaBarra("exterior.temperatura", actual: num(ext?["temperatura"]))
+            itExtHumedad.title = L("Humedad: %@", fmtPct(ext?["humedad"]))
+            itExtHumedad.isHidden = false
             if let presion = num(ext?["presion"]) {
                 itExtMinMax.title = L("Presión: %@ mbar", fmtNum(presion, 0))
             } else {
@@ -502,6 +522,8 @@ extension AppDelegate {
             }
         } else {
             itExterior.title = L("Exterior: --")
+            itExtHumedad.title = L("Humedad: --")
+            itExtHumedad.isHidden = false
             itExtMinMax.title = L("Presión: --")
         }
 
@@ -562,29 +584,24 @@ extension AppDelegate {
 
     func finalizarMenu() {
         // En modo localidad no existen interior, termostato ni min/max diario.
-        let clavesLocalidad: Set<String> = [
-            "exterior", "humedad_ext", "viento", "lluvia", "ninguno",
-        ]
-        var barraCambiada = false
-        for item in itemsBarra {
-            let clave = item.representedObject as? String ?? ""
-            if modoLocalidad && !clavesLocalidad.contains(clave) {
-                item.isHidden = true
-            } else {
-                item.isHidden = false
-            }
-            item.state = clave == cfg.barValue ? .on : .off
-        }
-        if modoLocalidad && !clavesLocalidad.contains(cfg.barValue) {
+        if modoLocalidad && !CLAVES_BARRA_LOCALIDAD.contains(cfg.barValue) {
             cfg.barValue = "exterior"
             cfg.save()
-            barraCambiada = true
         }
-        if barraCambiada {
-            for item in itemsBarra {
-                let clave = item.representedObject as? String ?? ""
-                item.state = clave == cfg.barValue ? .on : .off
+
+        // Marcar con tic el dato fijado en la barra (ninguno si está rotando).
+        let fijado = cfg.rotarBarra ? nil : cfg.barValue
+        let itemsDato: [NSMenuItem] = [
+            itExterior, itExtHumedad, itExtMinMax, itInterior, itIntExtra, itTermo,
+            itFavViento, itFavLluvia,
+        ] + itemsModulosExt + itemsModulosInt
+        for item in itemsDato {
+            guard item.action == #selector(elegirBarra(_:)),
+                  let clave = item.representedObject as? String else {
+                item.state = .off
+                continue
             }
+            item.state = (clave == fijado) ? .on : .off
         }
 
         aplicarColorDestacado()
@@ -644,6 +661,7 @@ extension AppDelegate {
 
         var pares: [(NSMenuItem, String)] = []
         pares.append((itExterior, "exterior"))
+        pares.append((itExtHumedad, "exterior"))
         pares.append((itExtMinMax, "exterior"))
         pares.append((itInterior, "interior"))
         pares.append((itIntExtra, "interior"))
@@ -688,6 +706,13 @@ extension AppDelegate {
             fila.texto = item.title
             fila.colorFondo = color
             fila.colorTexto = textoColor
+            fila.seleccionado = item.state == .on
+            if item.action == #selector(elegirBarra(_:)) {
+                fila.onClick = { [weak self, weak item] in
+                    guard let item = item else { return }
+                    self?.elegirBarra(item)
+                }
+            }
             item.view = fila
         }
     }
@@ -708,9 +733,71 @@ extension AppDelegate {
         statusItem.button?.toolTip = cfg.polling ? nil : L("Consultas pausadas")
     }
 
+    // Métricas con dato real disponibles ahora para rotar en la barra.
+    func metricasRotables() -> [String] {
+        guard activo, let datos = datos else { return ["exterior"] }
+        let ext = datos["exterior"] as? [String: Any]
+        let inte = datos["interior"] as? [String: Any]
+        let termo = datos["termostato"] as? [String: Any]
+        var lista: [String] = []
+        if num(ext?["temperatura"]) != nil { lista.append("exterior") }
+        if modoLocalidad {
+            if num(ext?["humedad"]) != nil { lista.append("humedad_ext") }
+            if num(ext?["presion"]) != nil { lista.append("presion") }
+        } else {
+            if num(inte?["temperatura"]) != nil { lista.append("interior") }
+            if num(inte?["co2"]) != nil { lista.append("co2") }
+            if num(inte?["presion"]) != nil { lista.append("presion") }
+            if num(termo?["temperatura"]) != nil && num(termo?["consigna"]) != nil {
+                lista.append("termostato")
+            }
+        }
+        if primerModulo("viento", en: datos) != nil || vientoPublico() != nil {
+            lista.append("viento")
+        }
+        if primerModulo("lluvia", en: datos) != nil || lluviaPublica() != nil {
+            lista.append("lluvia")
+        }
+        return lista.isEmpty ? [cfg.barValue] : lista
+    }
+
+    var valorBarraEfectivo: String {
+        if cfg.rotarBarra {
+            let disponibles = metricasRotables()
+            if let actual = valorBarraRotado, disponibles.contains(actual) {
+                return actual
+            }
+            return disponibles.first ?? cfg.barValue
+        }
+        return cfg.barValue
+    }
+
+    func programarRotacionBarra() {
+        rotacionTimer?.invalidate()
+        rotacionTimer = nil
+        guard cfg.rotarBarra else {
+            valorBarraRotado = nil
+            return
+        }
+        let disponibles = metricasRotables()
+        if valorBarraRotado == nil || !disponibles.contains(valorBarraRotado!) {
+            rotacionIndice = 0
+            valorBarraRotado = disponibles.first
+        }
+        let intervalo = TimeInterval(max(1, cfg.rotarBarraMinutos) * 60)
+        rotacionTimer = Timer.scheduledTimer(withTimeInterval: intervalo, repeats: true) { [weak self] _ in
+            guard let self = self, self.cfg.rotarBarra else { return }
+            let lista = self.metricasRotables()
+            guard !lista.isEmpty else { return }
+            self.rotacionIndice = (self.rotacionIndice + 1) % lista.count
+            self.valorBarraRotado = lista[self.rotacionIndice]
+            self.updateBarTitle()
+        }
+    }
+
     // Icono segun lo que se muestra en la barra (SF Symbols, modo plantilla).
     func iconoBarra() -> NSImage? {
-        switch cfg.barValue {
+        switch valorBarraEfectivo {
         case "exterior", "minmax":
             let ext = datos?["exterior"] as? [String: Any]
             switch ext?["es_de_dia"] as? Bool {
@@ -722,6 +809,8 @@ extension AppDelegate {
             return simbolo("house", "thermometer.medium")
         case "humedad_ext", "humedad_int":
             return simbolo("humidity", "drop")
+        case "presion":
+            return simbolo("barometer", "gauge.medium")
         case "co2":
             return simbolo("aqi.medium", "wind")
         case "ruido":
@@ -772,7 +861,7 @@ extension AppDelegate {
         let ext = datos["exterior"] as? [String: Any]
         let inte = datos["interior"] as? [String: Any]
         let termo = datos["termostato"] as? [String: Any]
-        switch cfg.barValue {
+        switch valorBarraEfectivo {
         case "interior":
             statusItem.button?.title = fmtTemp(inte?["temperatura"])
         case "interior_tendencia":
@@ -792,6 +881,12 @@ extension AppDelegate {
         case "humedad_int":
             statusItem.button?.title = num(inte?["humedad"]) != nil
                 ? fmtPct(inte?["humedad"]) : "--"
+        case "presion":
+            if let presion = num(ext?["presion"]) ?? num(inte?["presion"]) {
+                statusItem.button?.title = fmtNum(presion, 0) + " mbar"
+            } else {
+                statusItem.button?.title = "--"
+            }
         case "co2":
             if let co2 = num(inte?["co2"]) {
                 statusItem.button?.title = fmtNum(co2, 0) + " ppm"
@@ -1054,8 +1149,13 @@ extension AppDelegate {
             // viento y lluvia se pueden marcar por separado.
             if clave == "exterior", tipo == "viento" || tipo == "lluvia" {
                 item.representedObject = tipo
+                item.action = #selector(elegirBarra(_:))
+            } else if clave == "exterior" || clave == "interior" {
+                item.representedObject = clave
+                item.action = #selector(elegirBarra(_:))
             } else {
                 item.representedObject = clave
+                item.action = #selector(noop(_:))
             }
             item.isHidden = false
             usados += 1

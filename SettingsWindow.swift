@@ -161,6 +161,8 @@ struct ResumenEstacionesAjustes {
     // Nombre de la estación elegida ("" o nil = la de Netatmo).
     let principalActual: String?
     let principales: [String]
+    let mostrarConectarCuenta: Bool
+    let esModoLocalidad: Bool
 }
 
 // ------------------------- ventana -------------------------
@@ -172,12 +174,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
     var onHighlightChanged: ((Bool, NSColor, String, Set<String>) -> Void)?
     var onLanguageChanged: ((String) -> Void)?
     var onBarValueChanged: ((String) -> Void)?
+    var onRotacionBarraChanged: ((Bool, Int) -> Void)?
     var onSectionChanged: ((String) -> Void)?
     var onResetConnection: (() -> Void)?
     var onCambiarServicio: (() -> Void)?
     var onClearHistory: (() -> Void)?
     var onDiagnostics: (() -> Void)?
     var onBuscarEstacion: (() -> Void)?
+    var onElegirEstaciones: (() -> Void)?
+    var onConectarCuenta: (() -> Void)?
     var onEstacionPrincipalChanged: ((String) -> Void)?
     var onTestNotification: (() -> Void)?
 
@@ -215,6 +220,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
     // Barra y menú
     private let barraPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private var barraClaves: [(clave: String, titulo: String)] = []
+    private let rotarBarraSwitch = NSSwitch()
+    private let rotarIntervaloPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let rotarMinutosOpciones: [Int] = [1, 2, 5, 10, 15]
+    private var esModoLocalidadActual = false
     private let highlightSwitch = NSSwitch()
     private let colorWell = NSColorWell(frame: .zero)
     private let colorPreview = NSTextField(labelWithString: fmtTemp(21.5))
@@ -249,6 +258,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
     private var principalesPopup: [String] = []
     private let publicaLabel = NSTextField(wrappingLabelWithString: "")
     private let buscarEstacionButton = NSButton(title: L("Buscar estación cercana…"),
+                                                target: nil, action: nil)
+    private let conectarCuentaButton = NSButton(title: L("Conectar mi estación de Netatmo…"),
                                                 target: nil, action: nil)
 
     // Avanzado
@@ -503,6 +514,17 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         barraPopup.target = self
         barraPopup.action = #selector(barraCambiada(_:))
 
+        rotarBarraSwitch.target = self
+        rotarBarraSwitch.action = #selector(rotacionCambiada(_:))
+        rotarIntervaloPopup.font = .systemFont(ofSize: 12)
+        rotarIntervaloPopup.removeAllItems()
+        for minutos in rotarMinutosOpciones {
+            rotarIntervaloPopup.addItem(withTitle: L("%d min", minutos))
+            rotarIntervaloPopup.lastItem?.representedObject = minutos
+        }
+        rotarIntervaloPopup.target = self
+        rotarIntervaloPopup.action = #selector(rotacionCambiada(_:))
+
         highlightSwitch.target = self
         highlightSwitch.action = #selector(toggleHighlight(_:))
         colorWell.target = self
@@ -545,7 +567,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
 
         let tarjetaBarra = tarjeta(titulo: L("Barra de menús"), contenido: [
             fila(L("Mostrar en la barra"), barraPopup),
-            textoAyuda(L("El valor elegido aparece junto al icono de Mirlo. «Solo el icono» deja la barra limpia.")),
+            fila(L("Rotar métricas automáticamente"), rotarBarraSwitch),
+            fila(L("Cambiar cada"), rotarIntervaloPopup),
+            textoAyuda(L("El valor elegido aparece junto al icono de Mirlo. También puedes pulsar sobre cualquier dato en el menú de la barra para fijarlo.")),
         ])
 
         let tarjetaResaltado = tarjeta(titulo: L("Resaltado"), contenido: [
@@ -579,6 +603,11 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         buscarEstacionButton.action = #selector(buscarEstacion(_:))
         buscarEstacionButton.bezelStyle = .rounded
 
+        conectarCuentaButton.target = self
+        conectarCuentaButton.action = #selector(conectarCuentaPulsado(_:))
+        conectarCuentaButton.bezelStyle = .rounded
+        conectarCuentaButton.isHidden = true
+
         estacionPrincipalPopup.target = self
         estacionPrincipalPopup.action = #selector(cambiarEstacionPrincipal(_:))
         estacionPrincipalPopup.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -589,6 +618,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         let tarjetaConexion = tarjeta(titulo: L("Conexión"), contenido: [
             estacionesModoLabel,
             estacionesDetalleLabel,
+            conectarCuentaButton,
         ])
         let tarjetaEstaciones = tarjeta(titulo: L("Estaciones y módulos"), contenido: [
             filaPrincipal,
@@ -764,8 +794,13 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
     }
 
     func actualizarEstaciones(_ resumen: ResumenEstacionesAjustes) {
+        esModoLocalidadActual = resumen.esModoLocalidad
         estacionesModoLabel.stringValue = resumen.modo
         estacionesDetalleLabel.stringValue = resumen.detalle
+        conectarCuentaButton.isHidden = !resumen.mostrarConectarCuenta
+        buscarEstacionButton.title = resumen.esModoLocalidad
+            ? L("Elegir estaciones…")
+            : L("Buscar estación cercana…")
         publicaLabel.stringValue = resumen.publica
             ?? L("No hay ninguna estación pública guardada.")
 
@@ -843,6 +878,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         language: String,
         barValue: String,
         barra: [(clave: String, titulo: String)],
+        rotarBarra: Bool,
+        rotarMinutos: Int,
         highlight: Bool,
         color: NSColor,
         textColor: String,
@@ -855,6 +892,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
             language: language,
             barValue: barValue,
             barra: barra,
+            rotarBarra: rotarBarra,
+            rotarMinutos: rotarMinutos,
             highlight: highlight,
             color: color,
             textColor: textColor,
@@ -871,6 +910,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         language: String,
         barValue: String,
         barra: [(clave: String, titulo: String)],
+        rotarBarra: Bool,
+        rotarMinutos: Int,
         autoUpdate: Bool,
         status: String,
         highlight: Bool,
@@ -885,6 +926,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
             language: language,
             barValue: barValue,
             barra: barra,
+            rotarBarra: rotarBarra,
+            rotarMinutos: rotarMinutos,
             highlight: highlight,
             color: color,
             textColor: textColor,
@@ -902,6 +945,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         language: String,
         barValue: String,
         barra: [(clave: String, titulo: String)],
+        rotarBarra: Bool,
+        rotarMinutos: Int,
         highlight: Bool,
         color: NSColor,
         textColor: String,
@@ -928,6 +973,14 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         }
 
         actualizarBarra(barra, valor: barValue)
+        rotarBarraSwitch.state = rotarBarra ? .on : .off
+        if let idx = rotarMinutosOpciones.firstIndex(of: rotarMinutos) {
+            rotarIntervaloPopup.selectItem(at: idx)
+        } else {
+            rotarIntervaloPopup.selectItem(at: 1)
+        }
+        rotarIntervaloPopup.isEnabled = rotarBarra
+        barraPopup.isEnabled = !rotarBarra
         highlightSwitch.state = highlight ? .on : .off
         colorWell.color = color
         colorWell.isEnabled = highlight
@@ -956,9 +1009,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         let permitida = deseada == .avanzado && !opcionPulsada ? .general : deseada
         seleccionar(permitida, notificar: true)
 
-        NSApp.activate(ignoringOtherApps: true)
         NSColorPanel.shared.showsAlpha = false
-        window.makeKeyAndOrderFront(nil)
+        activarYMostrarVentana(window)
     }
 
     private func actualizarBarra(
@@ -979,6 +1031,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         } else if barraPopup.numberOfItems > 0 {
             barraPopup.selectItem(at: 0)
         }
+    }
+
+    func sincronizarBarra(valor: String, rotar: Bool) {
+        if let indice = barraClaves.firstIndex(where: { $0.clave == valor }) {
+            barraPopup.selectItem(at: indice)
+        }
+        rotarBarraSwitch.state = rotar ? .on : .off
+        rotarIntervaloPopup.isEnabled = rotar
+        barraPopup.isEnabled = !rotar
     }
 
     #if !APPSTORE
@@ -1037,6 +1098,14 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         onBarValueChanged?(clave)
     }
 
+    @objc private func rotacionCambiada(_ sender: Any?) {
+        let activo = rotarBarraSwitch.state == .on
+        rotarIntervaloPopup.isEnabled = activo
+        barraPopup.isEnabled = !activo
+        let minutos = (rotarIntervaloPopup.selectedItem?.representedObject as? Int) ?? 2
+        onRotacionBarraChanged?(activo, minutos)
+    }
+
     @objc private func toggleHighlight(_ sender: NSSwitch) {
         let activo = sender.state == .on
         colorWell.isEnabled = activo
@@ -1077,7 +1146,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
     }
 
     @objc private func buscarEstacion(_ sender: Any?) {
-        onBuscarEstacion?()
+        if esModoLocalidadActual {
+            onElegirEstaciones?()
+        } else {
+            onBuscarEstacion?()
+        }
+    }
+
+    @objc private func conectarCuentaPulsado(_ sender: Any?) {
+        onConectarCuenta?()
     }
 
     @objc private func cambiarEstacionPrincipal(_ sender: NSPopUpButton) {

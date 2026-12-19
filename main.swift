@@ -71,11 +71,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var itCuenta: NSMenuItem!
     var itConectar: NSMenuItem!
     var itCambiarLocalidad: NSMenuItem!
-    var itElegirEstaciones: NSMenuItem!
     var itUsarLocalidad: NSMenuItem!
     var itConectarCuenta: NSMenuItem!
     var itAvisoPendiente: NSMenuItem!
     var itExterior: NSMenuItem!
+    var itExtHumedad: NSMenuItem!
     var itExtMinMax: NSMenuItem!
     var itInterior: NSMenuItem!
     var itIntExtra: NSMenuItem!
@@ -109,7 +109,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var itAvanzado: NSMenuItem!
     var itCambiarServicio: NSMenuItem!
     var itRestablecer: NSMenuItem!
-    var itemsBarra: [NSMenuItem] = []
+    var rotacionTimer: Timer?
+    var rotacionIndice: Int = 0
+    var valorBarraRotado: String?
     var itemsModulosExt: [NSMenuItem] = []
     var itemsModulosInt: [NSMenuItem] = []
     var itemsModulosOtras: [NSMenuItem] = []
@@ -150,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         buildMenu()
         instalarAtajosLocales()
         updateMenu()
+        programarRotacionBarra()
 
         NSWorkspace.shared.notificationCenter.addObserver(
             self,

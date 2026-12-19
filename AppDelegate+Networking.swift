@@ -520,8 +520,15 @@ extension AppDelegate {
     @objc func elegirBarra(_ sender: NSMenuItem) {
         guard let clave = sender.representedObject as? String else { return }
         cfg.barValue = clave
+        if cfg.rotarBarra {
+            cfg.rotarBarra = false
+            programarRotacionBarra()
+        }
         cfg.save()
         updateMenu()
+        if settingsWindow?.isVisible == true {
+            settingsWindow?.sincronizarBarra(valor: cfg.barValue, rotar: cfg.rotarBarra)
+        }
     }
 
 }

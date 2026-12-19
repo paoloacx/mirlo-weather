@@ -91,6 +91,21 @@ func simbolo(_ nombre: String, _ reserva: String) -> NSImage? {
     return nil
 }
 
+/// Trae una ventana al primer plano desde una app de barra de menús (`LSUIElement`).
+/// Se ejecuta en el siguiente ciclo para que el cierre del `NSMenu` no robe el foco.
+func activarYMostrarVentana(_ ventana: NSWindow, centrar: Bool = false) {
+    DispatchQueue.main.async {
+        if centrar { ventana.center() }
+        if #available(macOS 14.0, *) {
+            NSApp.activate()
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        ventana.makeKeyAndOrderFront(nil)
+        ventana.orderFrontRegardless()
+    }
+}
+
 // ----------------------------- caldera -----------------------------
 // Histórico oficial de Netatmo (getmeasure). No se estima por muestreo:
 // Netatmo devuelve `sum_boiler_on` por día, en segundos.

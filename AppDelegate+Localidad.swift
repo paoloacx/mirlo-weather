@@ -366,8 +366,7 @@ extension AppDelegate {
         cfg.modo = "localidad"
         cfg.guardarLocalidad(localidad)
         if cfg.serviceUrl.isEmpty { cfg.serviceUrl = DEFAULT_SERVICE_URL }
-        if !["exterior", "humedad_ext", "viento", "lluvia", "ninguno"]
-            .contains(cfg.barValue) {
+        if !CLAVES_BARRA_LOCALIDAD.contains(cfg.barValue) {
             cfg.barValue = "exterior"
         }
         cfg.save()

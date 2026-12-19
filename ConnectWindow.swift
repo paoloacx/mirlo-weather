@@ -150,9 +150,7 @@ final class ConnectWindow {
     }
 
     func show() {
-        NSApp.activate(ignoringOtherApps: true)
-        window.center()
-        window.makeKeyAndOrderFront(nil)
+        activarYMostrarVentana(window, centrar: true)
     }
 
     func setWaiting(_ message: String) {

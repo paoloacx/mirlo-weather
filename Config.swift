@@ -80,6 +80,8 @@ struct Config {
     var installationId: String = ""
     var pollSeconds: Int = POLL_DEFAULT
     var barValue: String = "exterior"
+    var rotarBarra: Bool = false
+    var rotarBarraMinutos: Int = 2
     var polling: Bool = true
     var favorito: FavoritoPublico?
     // "cuenta" (OAuth de Netatmo) o "localidad" (estaciones públicas sin
@@ -130,6 +132,8 @@ struct Config {
             c.installationId = d["installation_id"] as? String ?? ""
             c.pollSeconds = max(60, entero(d["poll_seconds"]) ?? POLL_DEFAULT)
             c.barValue = d["valor_barra"] as? String ?? "exterior"
+            c.rotarBarra = (d["rotar_barra"] as? Bool) ?? false
+            c.rotarBarraMinutos = max(1, min(60, entero(d["rotar_barra_minutos"]) ?? 2))
             // La pausa de consultas se ha retirado: una configuración antigua
             // con consultas pausadas no debe dejar la app sin datos.
             c.polling = true
@@ -231,6 +235,8 @@ struct Config {
             "installation_id": installationId,
             "poll_seconds": pollSeconds,
             "valor_barra": barValue,
+            "rotar_barra": rotarBarra,
+            "rotar_barra_minutos": rotarBarraMinutos,
             "consultas_iniciadas": polling,
             "destacar_datos": highlight,
             "color_destacado": highlightColor,
@@ -270,6 +276,10 @@ struct Config {
 
 
 // ----------------------------- app -----------------------------
+let CLAVES_BARRA_LOCALIDAD: Set<String> = [
+    "exterior", "humedad_ext", "presion", "viento", "lluvia", "ninguno",
+]
+
 var VALORES_BARRA: [(String, String)] {
     [
         ("exterior", L("Temperatura exterior")),
@@ -278,6 +288,7 @@ var VALORES_BARRA: [(String, String)] {
         ("minmax", L("Min/Max de hoy (exterior)")),
         ("humedad_ext", L("Humedad exterior")),
         ("humedad_int", L("Humedad interior")),
+        ("presion", L("Presión")),
         ("co2", L("CO₂ interior")),
         ("ruido", L("Ruido interior")),
         ("termostato", L("Termostato y consigna")),

@@ -410,9 +410,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
     }
 
     private func presentar() {
-        NSApp.activate(ignoringOtherApps: true)
-        ventana.center()
-        ventana.makeKeyAndOrderFront(nil)
+        activarYMostrarVentana(ventana, centrar: true)
     }
 
     private func actualizarControles() {
@@ -763,7 +761,7 @@ final class SelectorEstacionesWindow: NSObject, NSWindowDelegate {
 
     override init() {
         ventana = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 540, height: 360),
+            contentRect: NSRect(x: 0, y: 0, width: 540, height: 400),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -783,40 +781,56 @@ final class SelectorEstacionesWindow: NSObject, NSWindowDelegate {
 
         let titulo = NSTextField(labelWithString: L("Estaciones de tu localidad"))
         titulo.font = .systemFont(ofSize: 17, weight: .semibold)
-        titulo.frame = NSRect(x: 24, y: 312, width: 492, height: 24)
-        content.addSubview(titulo)
+        titulo.alignment = .left
 
         intro.font = .systemFont(ofSize: 12)
         intro.textColor = .secondaryLabelColor
-        intro.maximumNumberOfLines = 3
-        intro.frame = NSRect(x: 24, y: 252, width: 492, height: 52)
-        content.addSubview(intro)
+        intro.maximumNumberOfLines = 4
+        intro.lineBreakMode = .byWordWrapping
+        intro.preferredMaxLayoutWidth = 492
+
+        let pilaCampos = NSStackView()
+        pilaCampos.orientation = .vertical
+        pilaCampos.alignment = .leading
+        pilaCampos.spacing = 12
 
         let filas: [(String, NSPopUpButton)] = [
             (L("Datos principales (temperatura, humedad y presión)"), popupPrincipal),
             (L("Viento y rachas"), popupViento),
             (L("Lluvia"), popupLluvia),
         ]
-        var y: CGFloat = 210
         for (texto, popup) in filas {
             let etiqueta = NSTextField(labelWithString: texto)
             etiqueta.font = .systemFont(ofSize: 12)
-            etiqueta.frame = NSRect(x: 24, y: y + 6, width: 492, height: 17)
-            content.addSubview(etiqueta)
+            etiqueta.alignment = .left
 
             popup.font = .systemFont(ofSize: 12)
-            popup.frame = NSRect(x: 24, y: y - 26, width: 492, height: 26)
-            content.addSubview(popup)
-            y -= 56
+            popup.translatesAutoresizingMaskIntoConstraints = false
+
+            let bloque = NSStackView(views: [etiqueta, popup])
+            bloque.orientation = .vertical
+            bloque.alignment = .leading
+            bloque.spacing = 5
+            bloque.translatesAutoresizingMaskIntoConstraints = false
+            pilaCampos.addArrangedSubview(bloque)
+            bloque.widthAnchor.constraint(equalTo: pilaCampos.widthAnchor).isActive = true
+            popup.widthAnchor.constraint(equalTo: bloque.widthAnchor).isActive = true
         }
 
         let nota = NSTextField(wrappingLabelWithString:
             L("«Automático» elige la estación cuya lectura esté más cerca de la mediana de la zona. Los datos son públicos y de solo lectura."))
-        nota.font = .systemFont(ofSize: 10)
+        nota.font = .systemFont(ofSize: 11)
         nota.textColor = .tertiaryLabelColor
-        nota.maximumNumberOfLines = 3
-        nota.frame = NSRect(x: 24, y: 52, width: 492, height: 40)
-        content.addSubview(nota)
+        nota.maximumNumberOfLines = 4
+        nota.lineBreakMode = .byWordWrapping
+        nota.preferredMaxLayoutWidth = 492
+
+        let cancelar = NSButton(
+            title: L("Cancelar"),
+            target: self,
+            action: #selector(cancelarPulsado)
+        )
+        cancelar.bezelStyle = .rounded
 
         let guardar = NSButton(
             title: L("Usar estas estaciones"),
@@ -825,17 +839,35 @@ final class SelectorEstacionesWindow: NSObject, NSWindowDelegate {
         )
         guardar.bezelStyle = .rounded
         guardar.keyEquivalent = "\r"
-        guardar.frame = NSRect(x: 330, y: 14, width: 186, height: 30)
-        content.addSubview(guardar)
 
-        let cancelar = NSButton(
-            title: L("Cancelar"),
-            target: self,
-            action: #selector(cancelarPulsado)
-        )
-        cancelar.bezelStyle = .rounded
-        cancelar.frame = NSRect(x: 232, y: 14, width: 92, height: 30)
-        content.addSubview(cancelar)
+        let espaciador = NSView()
+        espaciador.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let barraBotones = NSStackView(views: [espaciador, cancelar, guardar])
+        barraBotones.orientation = .horizontal
+        barraBotones.alignment = .centerY
+        barraBotones.spacing = 8
+
+        let raiz = NSStackView(views: [titulo, intro, pilaCampos, nota, barraBotones])
+        raiz.orientation = .vertical
+        raiz.alignment = .leading
+        raiz.spacing = 14
+        raiz.setCustomSpacing(6, after: titulo)
+        raiz.setCustomSpacing(18, after: intro)
+        raiz.setCustomSpacing(16, after: pilaCampos)
+        raiz.setCustomSpacing(18, after: nota)
+        raiz.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(raiz)
+
+        NSLayoutConstraint.activate([
+            raiz.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
+            raiz.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            raiz.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            raiz.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -18),
+            pilaCampos.widthAnchor.constraint(equalTo: raiz.widthAnchor),
+            barraBotones.widthAnchor.constraint(equalTo: raiz.widthAnchor),
+            intro.widthAnchor.constraint(equalTo: raiz.widthAnchor),
+            nota.widthAnchor.constraint(equalTo: raiz.widthAnchor),
+        ])
     }
 
     func mostrar(
@@ -853,9 +885,11 @@ final class SelectorEstacionesWindow: NSObject, NSWindowDelegate {
         llenar(popupPrincipal, clave: "principal", seleccion: principalId)
         llenar(popupViento, clave: "viento", seleccion: vientoId)
         llenar(popupLluvia, clave: "lluvia", seleccion: lluviaId)
-        NSApp.activate(ignoringOtherApps: true)
-        ventana.center()
-        ventana.makeKeyAndOrderFront(nil)
+        ventana.contentView?.layoutSubtreeIfNeeded()
+        if let tam = ventana.contentView?.fittingSize {
+            ventana.setContentSize(NSSize(width: max(540, tam.width), height: tam.height))
+        }
+        activarYMostrarVentana(ventana, centrar: true)
     }
 
     func cerrar() {

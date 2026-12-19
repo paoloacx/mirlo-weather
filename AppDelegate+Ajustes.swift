@@ -381,6 +381,14 @@ extension AppDelegate {
                 self.cfg.save()
                 self.updateMenu()
             }
+            window.onRotacionBarraChanged = { [weak self] activo, minutos in
+                guard let self = self else { return }
+                self.cfg.rotarBarra = activo
+                self.cfg.rotarBarraMinutos = minutos
+                self.cfg.save()
+                self.programarRotacionBarra()
+                self.updateMenu()
+            }
             window.onSectionChanged = { [weak self] valor in
                 guard let self = self else { return }
                 self.cfg.ajustesSection = valor
@@ -400,6 +408,12 @@ extension AppDelegate {
             }
             window.onBuscarEstacion = { [weak self] in
                 self?.mostrarEstacionCercana(nil)
+            }
+            window.onElegirEstaciones = { [weak self] in
+                self?.elegirEstaciones(nil)
+            }
+            window.onConectarCuenta = { [weak self] in
+                self?.conectarCuenta(nil)
             }
             window.onEstacionPrincipalChanged = { [weak self] nombre in
                 guard let self = self else { return }
@@ -446,6 +460,8 @@ extension AppDelegate {
             language: cfg.idioma,
             barValue: cfg.barValue,
             barra: barra,
+            rotarBarra: cfg.rotarBarra,
+            rotarMinutos: cfg.rotarBarraMinutos,
             highlight: cfg.highlight,
             color: NSColor.desdeHex(cfg.highlightColor) ?? .systemOrange,
             textColor: cfg.highlightTextColor,
@@ -459,6 +475,8 @@ extension AppDelegate {
             language: cfg.idioma,
             barValue: cfg.barValue,
             barra: barra,
+            rotarBarra: cfg.rotarBarra,
+            rotarMinutos: cfg.rotarBarraMinutos,
             autoUpdate: cfg.autoUpdate,
             status: updateStatus,
             highlight: cfg.highlight,
@@ -474,9 +492,7 @@ extension AppDelegate {
     }
 
     func barraDisponibleAjustes() -> [(clave: String, titulo: String)] {
-        let permitidos: Set<String> = [
-            "exterior", "humedad_ext", "viento", "lluvia", "ninguno",
-        ]
+        let permitidos = CLAVES_BARRA_LOCALIDAD
         return VALORES_BARRA.filter { !modoLocalidad || permitidos.contains($0.0) }
     }
 
@@ -519,7 +535,9 @@ extension AppDelegate {
                 estaciones: estaciones,
                 publica: publicaLocalidad,
                 principalActual: nil,
-                principales: []
+                principales: [],
+                mostrarConectarCuenta: true,
+                esModoLocalidad: true
             )
         }
 
@@ -530,7 +548,9 @@ extension AppDelegate {
                 estaciones: [],
                 publica: publica,
                 principalActual: nil,
-                principales: []
+                principales: [],
+                mostrarConectarCuenta: true,
+                esModoLocalidad: false
             )
         }
 
@@ -566,7 +586,9 @@ extension AppDelegate {
             estaciones: estaciones,
             publica: publica,
             principalActual: cfg.estacionPrincipal.isEmpty ? nil : cfg.estacionPrincipal,
-            principales: orden
+            principales: orden,
+            mostrarConectarCuenta: false,
+            esModoLocalidad: false
         )
     }
 

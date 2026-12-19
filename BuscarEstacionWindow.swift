@@ -50,9 +50,7 @@ final class BuscarEstacionWindow: NSObject, NSWindowDelegate {
     func mostrar(favorito: FavoritoPublico?) {
         favoritoActual = favorito
         actualizarFavorita()
-        NSApp.activate(ignoringOtherApps: true)
-        ventana.center()
-        ventana.makeKeyAndOrderFront(nil)
+        activarYMostrarVentana(ventana, centrar: true)
         buscar()
     }
 
