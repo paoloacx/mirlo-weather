@@ -1,26 +1,25 @@
-.DS_Store
-build-errores.txt
-firma-errores.txt
-dist/
-build/
-Mirlo Weather.app/
-MirloWeather.xcodeproj/xcuserdata/
-MirloWeather.xcodeproj/project.xcworkspace/xcuserdata/
-DerivedData/
 # macOS
 .DS_Store
 *.textClipping
-# Node / Cloudflare
-node_modules/
-.wrangler/
+
+# Compilación y artefactos locales
+build-errores.txt
+firma-errores.txt
+Mirlo Weather.app/
 dist/
-.dev.vars
-# Swift / Xcode
 build/
 .build/
 DerivedData/
-xcuserdata/
 .swiftpm/
+MirloWeather.xcodeproj/xcuserdata/
+MirloWeather.xcodeproj/project.xcworkspace/xcuserdata/
+xcuserdata/
+
+# Node / Cloudflare
+node_modules/
+.wrangler/
+.dev.vars
+
 # Entorno
 *.log
 .env

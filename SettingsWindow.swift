@@ -97,9 +97,9 @@ enum LoginItem {
         let pipe = Pipe()
         process.standardError = pipe
         try process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         if process.terminationStatus != 0 {
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
             let text = String(data: data, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             throw NSError(
@@ -267,21 +267,27 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.minSize = NSSize(width: 720, height: 520)
-        window.setFrameAutosaveName("MirloAjustes")
-        if !window.setFrameUsingName("MirloAjustes") {
-            window.setContentSize(NSSize(width: 760, height: 560))
-            window.center()
-        }
 
         vistaAvisos.hostWindow = { [weak self] in self?.window }
         vistaAvisos.onTestNotification = { [weak self] in
             self?.onTestNotification?()
         }
         construirVentana()
+        window.setFrameAutosaveName("MirloAjustes")
+        if !window.setFrameUsingName("MirloAjustes") {
+            window.setContentSize(NSSize(width: 760, height: 560))
+            window.center()
+        }
         construirPaneles(currentVersion: currentVersion)
         instalarMonitorOpcion()
         seccionActual = .general
         seleccionar(.general, notificar: false)
+    }
+
+    deinit {
+        if let monitorOpcion {
+            NSEvent.removeMonitor(monitorOpcion)
+        }
     }
 
     // ------------------------- estructura -------------------------
@@ -341,7 +347,6 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         split.preferredContentSize = NSSize(width: 760, height: 560)
 
         window.contentViewController = split
-        window.setContentSize(NSSize(width: 760, height: 560))
     }
 
     private func instalarMonitorOpcion() {
@@ -525,7 +530,6 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
                 target: self,
                 action: #selector(toggleItem(_:))
             )
-            check.tag = highlightKeys.firstIndex(where: { $0.clave == par.clave }) ?? 0
             itemChecks[par.clave] = check
             return check
         }
@@ -877,8 +881,6 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource,
         resumen: ResumenEstacionesAjustes,
         serviceUrl: String
     ) {
-        autoSwitch.state = autoUpdate ? .on : .off
-        statusLabel.stringValue = status
         mostrar(
             language: language,
             barValue: barValue,

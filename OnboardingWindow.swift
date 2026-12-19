@@ -347,12 +347,13 @@ final class OnboardingWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
         alturaSugerencias.constant = 0
         scrollSugerencias.isHidden = true
         sugerencias = []
+        tabla.reloadData()
         ventana.makeFirstResponder(campo)
         campo.currentEditor()?.moveToEndOfDocument(nil)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        guard !scrollSugerencias.isHidden else { return false }
+        guard !scrollSugerencias.isHidden, !sugerencias.isEmpty else { return false }
         switch selector {
         case #selector(NSResponder.moveDown(_:)):
             tabla.selectRowIndexes(IndexSet(integer: min(tabla.selectedRow + 1, sugerencias.count - 1)), byExtendingSelection: false)
@@ -393,6 +394,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
         campo.stringValue = nombreActual ?? ""
         seleccion = nil
         sugerencias = []
+        tabla.reloadData()
         alturaSugerencias.constant = 0
         scrollSugerencias.isHidden = true
         estado.stringValue = ""
@@ -401,6 +403,10 @@ final class OnboardingWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
         actualizarControles()
         presentar()
         ventana.makeFirstResponder(campo)
+    }
+
+    func cerrar() {
+        ventana.close()
     }
 
     private func presentar() {
@@ -488,10 +494,15 @@ final class OnboardingWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
                     return
                 }
                 let nombre = self.nombreLocalidad(marca, respaldo: texto)
-                guard self.ventana.isVisible else { return }
+                guard self.ventana.isVisible, let onLocalidad = self.onLocalidad else {
+                    self.buscando = false
+                    self.actualizarControles()
+                    return
+                }
                 self.ponerEstado(L("Buscando estaciones cerca de %@…", nombre))
-                self.onLocalidad?(nombre, coordenada.latitude, coordenada.longitude) { resultado in
+                onLocalidad(nombre, coordenada.latitude, coordenada.longitude) { [weak self] resultado in
                     DispatchQueue.main.async {
+                        guard let self = self else { return }
                         self.buscando = false
                         self.actualizarControles()
                         switch resultado {
@@ -499,8 +510,8 @@ final class OnboardingWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
                             self.ponerEstado(
                                 L("%d estaciones encontradas. Datos listos.", total)
                             )
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                                self.ventana.close()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                                self?.ventana.close()
                             }
                         case .failure(let fallo):
                             self.ponerEstado(fallo.localizedDescription, error: true)
@@ -547,8 +558,6 @@ final class OnboardingWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
                 return L("No se encontró esa localidad. Elige una de las sugerencias.")
             case .serverFailure, .loadingThrottled:
                 return L("No hay conexión para buscar la localidad.")
-            case .directionsNotFound:
-                break
             default:
                 break
             }
@@ -836,6 +845,7 @@ final class SelectorEstacionesWindow: NSObject, NSWindowDelegate {
         lluviaId: String?,
         aviso: String?
     ) {
+        cierrePorAccion = false
         self.estaciones = estaciones.sorted {
             (distanciaEstacion($0) ?? 9999) < (distanciaEstacion($1) ?? 9999)
         }
@@ -846,6 +856,11 @@ final class SelectorEstacionesWindow: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         ventana.center()
         ventana.makeKeyAndOrderFront(nil)
+    }
+
+    func cerrar() {
+        cierrePorAccion = true
+        ventana.close()
     }
 
     private func llenar(_ popup: NSPopUpButton, clave: String, seleccion: String?) {

@@ -3,32 +3,62 @@
 import Foundation
 
 enum IdiomaApp {
+    private static let lock = NSLock()
     // "" o "auto" = idioma del sistema, "es" = español, "en" = inglés
-    static var codigo: String = "auto"
+    private static var _codigo: String = "auto"
+    private static var _bundle: Bundle = Bundle.main
+    private static var _locale: Locale = Locale.current
+
+    static var codigo: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return _codigo
+    }
 
     static var bundle: Bundle {
-        let lang = codigo.trimmingCharacters(in: .whitespacesAndNewlines)
-        if lang == "es" || lang == "en",
-           let path = Bundle.main.path(forResource: lang, ofType: "lproj"),
-           let b = Bundle(path: path) {
-            return b
-        }
-        return Bundle.main
+        lock.lock()
+        defer { lock.unlock() }
+        return _bundle
     }
 
     static var locale: Locale {
-        let lang = codigo.trimmingCharacters(in: .whitespacesAndNewlines)
-        if lang == "es" { return Locale(identifier: "es_ES") }
-        if lang == "en" { return Locale(identifier: "en_US") }
-        return Locale.current
+        lock.lock()
+        defer { lock.unlock() }
+        return _locale
     }
 
-    static func aplicar(_ nuevoCodigo: String) {
+    static func aplicar(_ nuevoCodigo: String, actualizarDefaults: Bool = true) {
         let limpio = ["es", "en"].contains(nuevoCodigo) ? nuevoCodigo : "auto"
-        codigo = limpio
+        let nuevoBundle: Bundle
+        let nuevoLocale: Locale
+        if limpio == "es" || limpio == "en",
+           let path = Bundle.main.path(forResource: limpio, ofType: "lproj"),
+           let b = Bundle(path: path) {
+            nuevoBundle = b
+        } else {
+            nuevoBundle = Bundle.main
+        }
+        if limpio == "es" {
+            nuevoLocale = Locale(identifier: "es_ES")
+        } else if limpio == "en" {
+            nuevoLocale = Locale(identifier: "en_US")
+        } else {
+            nuevoLocale = Locale.current
+        }
+
+        lock.lock()
+        let anterior = _codigo
+        _codigo = limpio
+        _bundle = nuevoBundle
+        _locale = nuevoLocale
+        lock.unlock()
+
+        guard actualizarDefaults else { return }
         if limpio == "es" || limpio == "en" {
             UserDefaults.standard.set([limpio], forKey: "AppleLanguages")
-        } else {
+        } else if anterior == "es" || anterior == "en" {
+            // Solo se limpia la anulación propia si el usuario vuelve a "auto"
+            // desde un idioma fijo, para no pisar la preferencia por app de macOS.
             UserDefaults.standard.removeObject(forKey: "AppleLanguages")
         }
     }

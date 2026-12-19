@@ -32,7 +32,10 @@ TMP="$STAGE/Mirlo Weather.app"
 mkdir -p "$TMP/Contents/MacOS" "$TMP/Contents/Resources"
 trap 'rm -rf "$STAGE"' EXIT
 
-if ! "$SWIFTC" -O -sdk "$SDK" -target "$DESTINO" main.swift Avisos.swift Updater.swift SettingsWindow.swift BuscarEstacionWindow.swift Localidad.swift OnboardingWindow.swift Localization.swift \
+if ! "$SWIFTC" -O -sdk "$SDK" -target "$DESTINO" \
+    main.swift Config.swift Formatting.swift GraphView.swift KeychainStore.swift Networking.swift NotificationPresenter.swift ConnectWindow.swift \
+    AppDelegate+Menu.swift AppDelegate+Localidad.swift AppDelegate+Networking.swift AppDelegate+Graph.swift AppDelegate+Ajustes.swift \
+    Avisos.swift Updater.swift SettingsWindow.swift BuscarEstacionWindow.swift Localidad.swift OnboardingWindow.swift Localization.swift \
     -o "$TMP/Contents/MacOS/NetatmoFree" 2> build-errores.txt; then
   echo "ERROR de compilación (salida exacta en build-errores.txt):"
   cat build-errores.txt

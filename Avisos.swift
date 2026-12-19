@@ -69,43 +69,60 @@ struct CampoAviso {
     let decimales: Int
 }
 
+private struct CampoAvisoMeta {
+    let clave: String
+    let nombre: () -> String
+    let unidad: String
+    let decimales: Int
+
+    func materializar() -> CampoAviso {
+        CampoAviso(clave: clave, nombre: nombre(), unidad: unidad, decimales: decimales)
+    }
+}
+
+private let CAMPOS_AVISO_META: [CampoAvisoMeta] = [
+    CampoAvisoMeta(clave: "exterior.temperatura", nombre: { L("Temperatura exterior") }, unidad: "°C", decimales: 1),
+    CampoAvisoMeta(clave: "exterior.humedad", nombre: { L("Humedad exterior") }, unidad: "%", decimales: 0),
+    CampoAvisoMeta(clave: "exterior.min", nombre: { L("Mínima exterior de hoy") }, unidad: "°C", decimales: 1),
+    CampoAvisoMeta(clave: "exterior.max", nombre: { L("Máxima exterior de hoy") }, unidad: "°C", decimales: 1),
+    CampoAvisoMeta(clave: "interior.temperatura", nombre: { L("Temperatura interior") }, unidad: "°C", decimales: 1),
+    CampoAvisoMeta(clave: "interior.humedad", nombre: { L("Humedad interior") }, unidad: "%", decimales: 0),
+    CampoAvisoMeta(clave: "interior.co2", nombre: { L("CO₂ interior") }, unidad: "ppm", decimales: 0),
+    CampoAvisoMeta(clave: "interior.ruido", nombre: { L("Ruido interior") }, unidad: "dB", decimales: 0),
+    CampoAvisoMeta(clave: "interior.presion", nombre: { L("Presión interior") }, unidad: "mbar", decimales: 0),
+    CampoAvisoMeta(clave: "termostato.temperatura", nombre: { L("Temperatura del termostato") }, unidad: "°C", decimales: 1),
+    CampoAvisoMeta(clave: "termostato.consigna", nombre: { L("Consigna del termostato") }, unidad: "°C", decimales: 1),
+    CampoAvisoMeta(clave: "caldera.encendida", nombre: { L("Caldera encendida (1 = sí, 0 = no)") }, unidad: "", decimales: 0),
+    CampoAvisoMeta(clave: "caldera.hoy_min", nombre: { L("Caldera encendida hoy") }, unidad: "min", decimales: 0),
+    CampoAvisoMeta(clave: "caldera.ayer_min", nombre: { L("Caldera encendida ayer") }, unidad: "min", decimales: 0),
+    CampoAvisoMeta(clave: "caldera.mes_h", nombre: { L("Caldera encendida este mes") }, unidad: "h", decimales: 1),
+    // Viento y lluvia: propios o de la estación cercana favorita.
+    CampoAvisoMeta(clave: "viento.velocidad", nombre: { L("Viento") }, unidad: "km/h", decimales: 0),
+    CampoAvisoMeta(clave: "viento.racha", nombre: { L("Racha de viento") }, unidad: "km/h", decimales: 0),
+    CampoAvisoMeta(clave: "viento.direccion", nombre: { L("Dirección del viento") }, unidad: "°", decimales: 0),
+    CampoAvisoMeta(clave: "lluvia.actual", nombre: { L("Lluvia actual") }, unidad: "mm", decimales: 2),
+    CampoAvisoMeta(clave: "lluvia.ultima_hora", nombre: { L("Lluvia en la última hora") }, unidad: "mm", decimales: 1),
+    CampoAvisoMeta(clave: "lluvia.24h", nombre: { L("Lluvia en 24 h") }, unidad: "mm", decimales: 1),
+    // Tendencias: diferencia entre el valor actual y el de hace 30/60 min.
+    // Un valor negativo en temperatura/CO₂ significa que está bajando.
+    CampoAvisoMeta(clave: "interior.temperatura_cambio_30m", nombre: { L("Cambio de temperatura interior en 30 min") }, unidad: "°C", decimales: 1),
+    CampoAvisoMeta(clave: "interior.temperatura_cambio_60m", nombre: { L("Cambio de temperatura interior en 60 min") }, unidad: "°C", decimales: 1),
+    CampoAvisoMeta(clave: "interior.co2_cambio_30m", nombre: { L("Cambio de CO₂ interior en 30 min") }, unidad: "ppm", decimales: 0),
+    CampoAvisoMeta(clave: "interior.humedad_cambio_30m", nombre: { L("Cambio de humedad interior en 30 min") }, unidad: "%", decimales: 0),
+    CampoAvisoMeta(clave: "exterior.temperatura_cambio_30m", nombre: { L("Cambio de temperatura exterior en 30 min") }, unidad: "°C", decimales: 1),
+    CampoAvisoMeta(clave: "exterior.temperatura_cambio_60m", nombre: { L("Cambio de temperatura exterior en 60 min") }, unidad: "°C", decimales: 1),
+]
+
+private let CAMPOS_AVISO_POR_CLAVE: [String: CampoAvisoMeta] = Dictionary(
+    uniqueKeysWithValues: CAMPOS_AVISO_META.map { ($0.clave, $0) }
+)
+
 var CAMPOS_AVISO: [CampoAviso] {
-    [
-        CampoAviso(clave: "exterior.temperatura", nombre: L("Temperatura exterior"), unidad: "°C", decimales: 1),
-        CampoAviso(clave: "exterior.humedad", nombre: L("Humedad exterior"), unidad: "%", decimales: 0),
-        CampoAviso(clave: "exterior.min", nombre: L("Mínima exterior de hoy"), unidad: "°C", decimales: 1),
-        CampoAviso(clave: "exterior.max", nombre: L("Máxima exterior de hoy"), unidad: "°C", decimales: 1),
-        CampoAviso(clave: "interior.temperatura", nombre: L("Temperatura interior"), unidad: "°C", decimales: 1),
-        CampoAviso(clave: "interior.humedad", nombre: L("Humedad interior"), unidad: "%", decimales: 0),
-        CampoAviso(clave: "interior.co2", nombre: L("CO₂ interior"), unidad: "ppm", decimales: 0),
-        CampoAviso(clave: "interior.ruido", nombre: L("Ruido interior"), unidad: "dB", decimales: 0),
-        CampoAviso(clave: "interior.presion", nombre: L("Presión interior"), unidad: "mbar", decimales: 0),
-        CampoAviso(clave: "termostato.temperatura", nombre: L("Temperatura del termostato"), unidad: "°C", decimales: 1),
-        CampoAviso(clave: "termostato.consigna", nombre: L("Consigna del termostato"), unidad: "°C", decimales: 1),
-        CampoAviso(clave: "caldera.encendida", nombre: L("Caldera encendida (1 = sí, 0 = no)"), unidad: "", decimales: 0),
-        CampoAviso(clave: "caldera.hoy_min", nombre: L("Caldera encendida hoy"), unidad: "min", decimales: 0),
-        CampoAviso(clave: "caldera.ayer_min", nombre: L("Caldera encendida ayer"), unidad: "min", decimales: 0),
-        CampoAviso(clave: "caldera.mes_h", nombre: L("Caldera encendida este mes"), unidad: "h", decimales: 1),
-        // Viento y lluvia: propios o de la estación cercana favorita.
-        CampoAviso(clave: "viento.velocidad", nombre: L("Viento"), unidad: "km/h", decimales: 0),
-        CampoAviso(clave: "viento.racha", nombre: L("Racha de viento"), unidad: "km/h", decimales: 0),
-        CampoAviso(clave: "viento.direccion", nombre: L("Dirección del viento"), unidad: "°", decimales: 0),
-        CampoAviso(clave: "lluvia.actual", nombre: L("Lluvia actual"), unidad: "mm", decimales: 2),
-        CampoAviso(clave: "lluvia.ultima_hora", nombre: L("Lluvia en la última hora"), unidad: "mm", decimales: 1),
-        CampoAviso(clave: "lluvia.24h", nombre: L("Lluvia en 24 h"), unidad: "mm", decimales: 1),
-        // Tendencias: diferencia entre el valor actual y el de hace 30/60 min.
-        // Un valor negativo en temperatura/CO₂ significa que está bajando.
-        CampoAviso(clave: "interior.temperatura_cambio_30m", nombre: L("Cambio de temperatura interior en 30 min"), unidad: "°C", decimales: 1),
-        CampoAviso(clave: "interior.temperatura_cambio_60m", nombre: L("Cambio de temperatura interior en 60 min"), unidad: "°C", decimales: 1),
-        CampoAviso(clave: "interior.co2_cambio_30m", nombre: L("Cambio de CO₂ interior en 30 min"), unidad: "ppm", decimales: 0),
-        CampoAviso(clave: "interior.humedad_cambio_30m", nombre: L("Cambio de humedad interior en 30 min"), unidad: "%", decimales: 0),
-        CampoAviso(clave: "exterior.temperatura_cambio_30m", nombre: L("Cambio de temperatura exterior en 30 min"), unidad: "°C", decimales: 1),
-        CampoAviso(clave: "exterior.temperatura_cambio_60m", nombre: L("Cambio de temperatura exterior en 60 min"), unidad: "°C", decimales: 1),
-    ]
+    CAMPOS_AVISO_META.map { $0.materializar() }
 }
 
 func campoAviso(_ clave: String) -> CampoAviso {
-    CAMPOS_AVISO.first(where: { $0.clave == clave })
+    CAMPOS_AVISO_POR_CLAVE[clave]?.materializar()
         ?? CampoAviso(clave: clave, nombre: clave, unidad: "", decimales: 1)
 }
 
@@ -226,7 +243,9 @@ func enHorarioSilencio(_ s: ConfigAvisos, _ fecha: Date = Date()) -> Bool {
 }
 
 func textoNumero(_ v: Double) -> String {
-    if v == v.rounded() { return String(Int(v)) }
+    if v.isFinite, let entero = Int(exactly: v.rounded()), v == v.rounded() {
+        return String(entero)
+    }
     return fmtNum(v, 2)
 }
 
@@ -263,6 +282,18 @@ func recortarHistorialAvisos() {
     let keep = lineas.suffix(AVISOS_HIST_KEEP_LINEAS)
     try? (keep.joined(separator: "\n") + "\n").write(
         to: AVISOS_HIST_PATH, atomically: true, encoding: .utf8
+    )
+}
+
+func recortarLogAvisos() {
+    guard let attrs = try? FileManager.default.attributesOfItem(atPath: AVISOS_LOG_PATH.path),
+          let size = attrs[FileAttributeKey.size] as? Int,
+          size > 200_000 else { return }
+    guard let txt = try? String(contentsOf: AVISOS_LOG_PATH, encoding: .utf8) else { return }
+    let lineas = txt.split(separator: "\n", omittingEmptySubsequences: true)
+    let keep = lineas.suffix(400)
+    try? (keep.joined(separator: "\n") + "\n").write(
+        to: AVISOS_LOG_PATH, atomically: true, encoding: .utf8
     )
 }
 
@@ -353,6 +384,8 @@ final class MotorAvisos {
     private var ultimoResumenDia = ""
     private var ultimoAvisoObsoleto: Double = 0
     private var registro: [(ts: Double, texto: String)] = []
+    private var cacheHistorialMtime: Date?
+    private var cacheHistorialMuestras: [MuestraHistorial] = []
     private let appStart = Date()
 
     // La app guarda la config completa cuando cambia una regla o un ajuste.
@@ -391,12 +424,10 @@ final class MotorAvisos {
 
     func silenciarRegla(_ id: String, hasta: Double) {
         modificar { $0.silencios[id] = hasta }
-        guardarEstado()
     }
 
     func reactivarRegla(_ id: String) {
         modificar { $0.silencios.removeValue(forKey: id) }
-        guardarEstado()
     }
 
     func registroAvisos() -> [(ts: Double, texto: String)] {
@@ -461,29 +492,39 @@ final class MotorAvisos {
         for r in activas {
             if ahora < (s.silencios[r.id] ?? 0) { continue }
             guard let v = valorCampo(r.campo, valores: valores, historial: muestras) else {
+                lock.lock()
                 condDesde.removeValue(forKey: r.id)
+                lock.unlock()
                 continue
             }
             if !cumpleCondicion(r, v) {
+                lock.lock()
                 condDesde.removeValue(forKey: r.id)
+                lock.unlock()
                 continue
             }
             if r.duracionMin > 0 {
-                if let desde = condDesde[r.id] {
+                lock.lock()
+                let desde = condDesde[r.id]
+                if desde == nil {
+                    condDesde[r.id] = ahora
+                }
+                lock.unlock()
+                if let desde = desde {
                     if ahora - desde < Double(r.duracionMin) * 60 { continue }
                 } else {
-                    condDesde[r.id] = ahora
                     continue
                 }
             }
             lock.lock()
             let ultimo = ultimoDisparo[r.id] ?? 0
-            lock.unlock()
-            if ahora - ultimo < Double(r.esperaMin) * 60 { continue }
-            lock.lock()
+            if ahora - ultimo < Double(r.esperaMin) * 60 {
+                lock.unlock()
+                continue
+            }
             ultimoDisparo[r.id] = ahora
-            lock.unlock()
             condDesde.removeValue(forKey: r.id)
+            lock.unlock()
             disparadas.append((r, v))
         }
         guard !disparadas.isEmpty else { return }
@@ -508,8 +549,26 @@ final class MotorAvisos {
     // que las reglas de aviso, con el historial local de este Mac.
     func tendencia(_ campo: String, actual: Double, ventanaMin: Int) -> Double? {
         valorTendencia(campo, actual: actual,
-                       historial: leerHistorialAvisos(horas: 2),
+                       historial: historialRecienteCacheado(),
                        ventanaMin: ventanaMin)
+    }
+
+    private func historialRecienteCacheado() -> [MuestraHistorial] {
+        let mtime = (try? FileManager.default.attributesOfItem(atPath: AVISOS_HIST_PATH.path))?[.modificationDate] as? Date
+        lock.lock()
+        if let mtime, mtime == cacheHistorialMtime {
+            let cached = cacheHistorialMuestras
+            lock.unlock()
+            return cached
+        }
+        lock.unlock()
+
+        let muestras = leerHistorialAvisos(horas: 2)
+        lock.lock()
+        cacheHistorialMtime = mtime
+        cacheHistorialMuestras = muestras
+        lock.unlock()
+        return muestras
     }
 
     private func valorTendencia(_ campo: String, actual: Double,
@@ -570,6 +629,7 @@ final class MotorAvisos {
     }
 
     func comprobarResumen(lineas: [String]) {
+        guard !lineas.isEmpty else { return }
         let s = snapshot()
         guard s.activados, s.resumenActivo else { return }
         let ahora = Date()
@@ -623,6 +683,7 @@ final class MotorAvisos {
             _ = try? h.seekToEnd()
             try? h.write(contentsOf: Data(linea.utf8))
         }
+        recortarLogAvisos()
         lock.lock()
         registro.append((ts: momento, texto: (silenciado ? L("[silenciado] ") : "") + texto))
         if registro.count > 20 { registro.removeFirst(registro.count - 20) }
@@ -911,6 +972,12 @@ final class VistaAvisos: NSView {
         refresh()
     }
 
+    private static let formatoSilencio: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "dd/MM HH:mm"
+        return f
+    }()
+
     func refresh() {
         let s = motor.snapshot()
         chkActivar.state = s.activados ? .on : .off
@@ -969,9 +1036,7 @@ final class VistaAvisos: NSView {
 
         let snoozed = snoozeHasta > Date().timeIntervalSince1970
         if snoozed {
-            let f = DateFormatter()
-            f.dateFormat = "dd/MM HH:mm"
-            let aviso = NSTextField(labelWithString: L("Silenciada hasta %@", f.string(from: Date(timeIntervalSince1970: snoozeHasta))))
+            let aviso = NSTextField(labelWithString: L("Silenciada hasta %@", Self.formatoSilencio.string(from: Date(timeIntervalSince1970: snoozeHasta))))
             aviso.font = .systemFont(ofSize: 10)
             aviso.textColor = .systemOrange
             textos.addArrangedSubview(aviso)
@@ -1188,7 +1253,7 @@ final class VistaAvisos: NSView {
     @objc private func anadirRegla(_ sender: NSButton) {
         let nueva = ReglaAviso(id: UUID().uuidString, nombre: L("Nuevo aviso"),
                                campo: "exterior.temperatura", operador: "gt",
-                               valor: 30, valor2: 5, duracionMin: 0,
+                               valor: 30, valor2: nil, duracionMin: 0,
                                esperaMin: 60, activo: true)
         abrirEditor(nueva)
     }
@@ -1502,8 +1567,10 @@ final class EditorAviso: NSObject {
             }
             v2 = x
         }
-        let dur = max(0, Int(num(duracionCampo.stringValue) ?? 0))
-        let esp = max(1, Int(num(esperaCampo.stringValue) ?? 60))
+        let durRaw = num(duracionCampo.stringValue) ?? 0
+        let espRaw = num(esperaCampo.stringValue) ?? 60
+        let dur = Int(min(1440.0, max(0.0, durRaw)).rounded())
+        let esp = Int(min(10_080.0, max(1.0, espRaw)).rounded())
         let r = ReglaAviso(id: regla.id, nombre: nombre, campo: campo,
                            operador: operador, valor: v1, valor2: v2,
                            duracionMin: dur, esperaMin: esp,

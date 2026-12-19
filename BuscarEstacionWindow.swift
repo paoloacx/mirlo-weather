@@ -182,36 +182,41 @@ final class BuscarEstacionWindow: NSObject, NSWindowDelegate {
     }
 
     private func buscar() {
-        guard !buscando else { return }
+        guard !buscando, let onBuscar = onBuscar else { return }
+        let radio = radioSeleccionado()
         buscando = true
         botonBuscar.isEnabled = false
+        popupRadio.isEnabled = false
         spinner.isHidden = false
         spinner.startAnimation(nil)
         estado.textColor = .secondaryLabelColor
-        estado.stringValue = L("Buscando estaciones públicas en %d km…", radioSeleccionado())
+        estado.stringValue = L("Buscando estaciones públicas en %d km…", radio)
 
-        onBuscar?(radioSeleccionado()) { [weak self] resultado in
-            guard let self = self else { return }
-            self.buscando = false
-            self.botonBuscar.isEnabled = true
-            self.spinner.stopAnimation(nil)
-            self.spinner.isHidden = true
-            switch resultado {
-            case .failure(let error):
-                self.resultados = []
-                self.reconstruirLista()
-                self.estado.textColor = .systemRed
-                self.estado.stringValue = error.localizedDescription
-            case .success(let estaciones):
-                self.resultados = estaciones
-                self.reconstruirLista()
-                self.estado.textColor = .secondaryLabelColor
-                if estaciones.isEmpty {
-                    self.estado.stringValue = L("No hay estaciones públicas con lluvia o viento en %d km. Prueba un radio mayor.", self.radioSeleccionado())
-                } else {
-                    self.estado.stringValue = estaciones.count == 1
-                        ? L("1 estación encontrada con lluvia o viento.")
-                        : L("%d estaciones encontradas con lluvia o viento.", estaciones.count)
+        onBuscar(radio) { [weak self] resultado in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.buscando = false
+                self.botonBuscar.isEnabled = true
+                self.popupRadio.isEnabled = true
+                self.spinner.stopAnimation(nil)
+                self.spinner.isHidden = true
+                switch resultado {
+                case .failure(let error):
+                    self.resultados = []
+                    self.reconstruirLista()
+                    self.estado.textColor = .systemRed
+                    self.estado.stringValue = error.localizedDescription
+                case .success(let estaciones):
+                    self.resultados = estaciones
+                    self.reconstruirLista()
+                    self.estado.textColor = .secondaryLabelColor
+                    if estaciones.isEmpty {
+                        self.estado.stringValue = L("No hay estaciones públicas con lluvia o viento en %d km. Prueba un radio mayor.", radio)
+                    } else {
+                        self.estado.stringValue = estaciones.count == 1
+                            ? L("1 estación encontrada con lluvia o viento.")
+                            : L("%d estaciones encontradas con lluvia o viento.", estaciones.count)
+                    }
                 }
             }
         }
@@ -236,8 +241,9 @@ final class BuscarEstacionWindow: NSObject, NSWindowDelegate {
 
     private func fila(_ estacion: [String: Any], indice: Int) -> NSView {
         let id = estacion["id"] as? String ?? ""
-        let nombre = (estacion["nombre"] as? String)?.trimmingCharacters(in: .whitespaces)
-            ?? (estacion["ciudad"] as? String) ?? L("Estación")
+        let rawNombre = (estacion["nombre"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let rawCiudad = (estacion["ciudad"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let nombre = !rawNombre.isEmpty ? rawNombre : (!rawCiudad.isEmpty ? rawCiudad : L("Estación"))
         let distancia = num(estacion["distancia_km"]).map { fmtNum($0, 1) } ?? "--"
         let pais = estacion["pais"] as? String ?? ""
 

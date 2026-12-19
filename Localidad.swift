@@ -166,7 +166,9 @@ struct ComposicionLocalidad {
         // Estación principal: la que mejor representa la temperatura media de
         // la zona. Si no publica temperatura, se prueba humedad y presión.
         // Una selección manual manda sobre el cálculo automático.
-        var principal = estacionConId(estaciones, localidad.principalId)
+        var principal = localidad.automatico
+            ? nil
+            : estacionConId(estaciones, localidad.principalId)
         if principal == nil {
             principal = mejorPorMediana(estaciones, clave: "temperatura")
                 ?? mejorPorMediana(estaciones, clave: "humedad")
@@ -188,12 +190,16 @@ struct ComposicionLocalidad {
             presion = medianaSeleccionada(estaciones, clave: "presion")
         }
 
-        var viento = estacionConId(estaciones, localidad.vientoId)
+        var viento = localidad.automatico
+            ? nil
+            : estacionConId(estaciones, localidad.vientoId)
         if viento == nil || !tieneViento(viento) {
             viento = mejorPorDistancia(estaciones) { tieneViento($0) }
         }
 
-        var lluvia = estacionConId(estaciones, localidad.lluviaId)
+        var lluvia = localidad.automatico
+            ? nil
+            : estacionConId(estaciones, localidad.lluviaId)
         if lluvia == nil || !tieneLluvia(lluvia) {
             lluvia = mejorPorDistancia(estaciones) { tieneLluvia($0) }
         }
@@ -260,8 +266,6 @@ struct ComposicionLocalidad {
         var aviso: String?
         if temperatura == nil {
             aviso = L("No hay estaciones con temperatura cerca. Elige otra estación a mano.")
-        } else if principal == nil {
-            aviso = L("No se pudo elegir una estación principal. Elige una a mano.")
         }
 
         return ComposicionLocalidad(
@@ -319,10 +323,17 @@ struct ComposicionLocalidad {
     }
 }
 
+private let formatoFechaLocalidadLock = NSLock()
+private let formatoFechaLocalidad: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+    f.timeZone = .autoupdatingCurrent
+    return f
+}()
+
 func fechaServicioLocalidad(_ ts: Double) -> String {
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-    formatter.timeZone = .current
-    return formatter.string(from: Date(timeIntervalSince1970: ts))
+    formatoFechaLocalidadLock.lock()
+    defer { formatoFechaLocalidadLock.unlock() }
+    return formatoFechaLocalidad.string(from: Date(timeIntervalSince1970: ts))
 }

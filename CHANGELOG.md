@@ -1,17 +1,9 @@
 # Cambios
 
-## 1.0 (3) — corrección de la revisión de App Store
+## 1.1.1 (4) — App Store («Sin fricción», incluye 1.1)
 
-- Corrige el rechazo por la guía 2.4.5(iii): la app ya no activa el inicio
-  automático en el primer arranque. La opción **Abrir Mirlo Weather al iniciar
-  sesión** sigue en Ajustes → General, pero solo se aplica si el usuario la
-  enciende a mano.
-- Al actualizar desde una compilación anterior se retira una sola vez el inicio
-  automático registrado sin preguntar (`login_item_migrado`); después, el
-  estado solo cambia desde Ajustes.
-
-## 1.1.1 (en preparación) — «Sin fricción»
-
+- Incluye todo el trabajo de la 1.1 y la 1.1.1 (publicado directamente sobre la
+  1.0 (3) de la App Store).
 - Estación principal en cuentas con varias estaciones: se elige en Ajustes →
   Estaciones y el menú, la barra y la gráfica usan sus datos. Sin cambios en el
   Worker: se agrupa por el nombre de estación que ya publica.
@@ -26,12 +18,18 @@
 - Acciones en la notificación: **Silenciar 1 h** y **Abrir Mirlo**.
 - Diagnóstico ampliado (última consulta, último error y tamaño del historial)
   disponible también en ⌥ → Avanzado del menú de barra.
+- Estabilidad y rendimiento: caché de localización y formateadores de fecha,
+  caché en memoria del historial local para tendencias y gráfica, limpieza de
+  cachés al cambiar o restablecer cuenta, corrección de `PrivacyInfo.xcprivacy`
+  (`UserDefaults`), restauración real del tamaño de Ajustes, corrección del
+  modo automático de localidades y del resumen de Estaciones en modo localidad.
 - CI preparado en GitHub Actions (pruebas + compilación sin firmar); pendiente
   de activar el flujo con un token con permiso `workflow`.
 - Pruebas de la estación principal, las localidades, la migración, el archivo
-  de avisos y su validación: `./pruebas.command` sube a 55 comprobaciones.
+  de avisos y su validación: `./pruebas.command` sube a 55 comprobaciones y
+  valida claves duplicadas, huérfanas y especificadores de formato.
 
-## 1.1 (en preparación) — «La puesta a punto»
+## 1.1 (incluida en 1.1.1) — «La puesta a punto»
 
 - Gráfica por módulo y sensor: selector agrupado por estación con el catálogo
   que publica el Worker, consulta por `id` de Netatmo y respaldo local cuando
@@ -48,7 +46,17 @@
 - Accesibilidad: la gráfica se anuncia con su último valor, los botones de solo
   icono tienen etiqueta y `⌘,` / `⌘R` / `Esc` funcionan con una ventana abierta.
 - Pruebas mínimas (`./pruebas.command`) del motor de avisos y comprobación de
-  las 467 claves de localización en español e inglés.
+  las claves de localización en español e inglés.
+
+## 1.0 (3) — corrección de la revisión de App Store
+
+- Corrige el rechazo por la guía 2.4.5(iii): la app ya no activa el inicio
+  automático en el primer arranque. La opción **Abrir Mirlo Weather al iniciar
+  sesión** sigue en Ajustes → General, pero solo se aplica si el usuario la
+  enciende a mano.
+- Al actualizar desde una compilación anterior se retira una sola vez el inicio
+  automático registrado sin preguntar (`login_item_migrado`); después, el
+  estado solo cambia desde Ajustes.
 
 ## 0.4.1 (17) — compilación independiente
 
